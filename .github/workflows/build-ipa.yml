@@ -18,6 +18,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/telegram-bazel-cache
+          save-always: true
           key: bazel-cache-ios-${{ hashFiles('versions.json') }}
           restore-keys: |
             bazel-cache-ios-
