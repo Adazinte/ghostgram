@@ -20,12 +20,13 @@ jobs:
             --cacheDir="$HOME/telegram-bazel-cache" \
             build \
             --configurationPath="build-system/template_minimal_development_configuration.json" \
+            --codesigningInformationPath="build-system/fake-codesigning" \
             --buildNumber=10001 \
             --configuration=release_arm64 \
-            --disableProvisioningProfiles
+            --outputBuildArtifactsPath="build-artifacts"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Ghostgram-IPA
-          path: bazel-bin/Telegram/Telegram.ipa
+          path: build-artifacts/*.ipa
