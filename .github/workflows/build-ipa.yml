@@ -1,0 +1,29 @@
+﻿name: Build Ghostgram IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build unsigned IPA
+        run: |
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath="build-system/template_minimal_development_configuration.json" \
+            --buildNumber=10001 \
+            --configuration=release_arm64 \
+            --disableProvisioningProfiles
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ghostgram-IPA
+          path: bazel-bin/Telegram/Telegram.ipa
