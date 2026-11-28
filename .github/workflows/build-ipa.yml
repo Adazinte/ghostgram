@@ -14,16 +14,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Select latest Xcode
+      - name: Select latest Xcode and patch versions.json
         run: |
-          ls -d /Applications/Xcode*.app
-          XCODE_PATH=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | head -n 1)
-          if [ -z "$XCODE_PATH" ]; then
-            XCODE_PATH=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          fi
-          echo "Selecting $XCODE_PATH"
+          XCODE_PATH=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
-          xcodebuild -version
+          XCODE_VER=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+          echo "Using Xcode $XCODE_VER"
+          python3 -c "import json; f='versions.json'; d=json.load(open(f)); d['xcode']='$XCODE_VER'; json.dump(d, open(f,'w'), indent=4)"
 
       - name: Build unsigned IPA
         run: |
