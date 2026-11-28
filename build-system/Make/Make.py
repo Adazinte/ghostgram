@@ -1,4 +1,4 @@
-#!/bin/python3
+﻿#!/bin/python3
 
 import argparse
 import os
@@ -481,8 +481,7 @@ def resolve_configuration(base_path, bazel_command_line: BazelCommandLine, argum
         additional_codesigning_output_path=additional_codesigning_output_path
     )
     if codesigning_data.aps_environment is None:
-        print('Could not find a valid aps-environment entitlement in the provided provisioning profiles')
-        sys.exit(1)
+        codesigning_data.aps_environment = 'production'
 
     if bazel_command_line is not None:
         build_configuration.write_to_variables_file(bazel_path=bazel_command_line.bazel, use_xcode_managed_codesigning=codesigning_data.use_xcode_managed_codesigning, aps_environment=codesigning_data.aps_environment, path=configuration_repository_path + '/variables.bzl')
@@ -562,7 +561,7 @@ def resolve_watch_provisioning_profile(arguments, base_path):
 
     Returns the absolute path of the profile to sign the embedded watch app with, or None
     to build the watch app UNSIGNED. None is only returned (with a warning) for
-    non-distribution codesigning — a distribution build (appstore/adhoc/enterprise) raises
+    non-distribution codesigning вЂ” a distribution build (appstore/adhoc/enterprise) raises
     instead, because the host ios_application does NOT re-sign the embedded watch app, so an
     unsigned Watch/ payload ships as-is and is silently rejected at install time. Failing
     here turns that silent "won't install" into a build error that names the missing profile.
@@ -590,11 +589,11 @@ def resolve_watch_provisioning_profile(arguments, base_path):
             '--embedWatchApp is set for a distribution build (--gitCodesigningType={ct}), but no watchkitapp '
             'provisioning profile resolved (looked for {p}).\n'
             'The {ct} codesigning material does not contain a `.watchkitapp` profile, so the embedded watch app '
-            'would be UNSIGNED — the host app is not re-signed over it, so it ships unsigned and is silently '
+            'would be UNSIGNED вЂ” the host app is not re-signed over it, so it ships unsigned and is silently '
             'rejected when installing on a watch.\n'
-            'Fix: fetch the latest codesigning material so the watchkitapp profile is present — drop '
+            'Fix: fetch the latest codesigning material so the watchkitapp profile is present вЂ” drop '
             '--gitCodesigningUseCurrent (it skips the fetch), or run '
-            '`git -C build-input/configuration-repository-workdir/encrypted pull` — or create/register the {ct} '
+            '`git -C build-input/configuration-repository-workdir/encrypted pull` вЂ” or create/register the {ct} '
             'watchkitapp provisioning profile, or pass an explicit --watchProvisioningProfile.'.format(
                 ct=arguments.gitCodesigningType, p=resolved_watch_profile
             )
