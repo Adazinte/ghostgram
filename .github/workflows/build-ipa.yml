@@ -85,6 +85,14 @@ jobs:
           path: ~/telegram-bazel-cache
           key: bazel-cache-ios-${{ github.run_id }}
 
+      - name: Strip PlugIns and Watch for sideloading
+        run: |
+          for ipa in build-artifacts/*.ipa; do
+            zip -d "$ipa" "Payload/*.app/PlugIns/*" || true
+            zip -d "$ipa" "Payload/*.app/Watch/*" || true
+            echo "Cleaned $ipa"
+          done
+
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
