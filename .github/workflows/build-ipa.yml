@@ -22,6 +22,16 @@ jobs:
           echo "Using Xcode $XCODE_VER"
           python3 -c "import json; f='versions.json'; d=json.load(open(f)); d['xcode']='$XCODE_VER'; json.dump(d, open(f,'w'), indent=4)"
 
+      - name: Re-sign fake provisioning profiles
+        run: |
+          openssl req -x509 -newkey rsa:2048 -keyout /tmp/k.pem -out /tmp/c.pem -days 3650 -nodes -subj "/CN=Fake" 2>/dev/null
+          for f in build-system/fake-codesigning/profiles/*.mobileprovision; do
+            python3 -c "import re,sys; b=open(sys.argv[1],'rb').read(); p=re.search(rb'<\?xml.*</plist>',b,re.S).group(0); p=re.sub(rb'(<key>ExpirationDate</key>\s*<date>)202\d',rb'\g<1>2036',p); open('/tmp/p.plist','wb').write(p)" "$f"
+            openssl smime -sign -in /tmp/p.plist -out "$f" -signer /tmp/c.pem -inkey /tmp/k.pem -outform der -nodetach
+          done
+          openssl smime -inform der -verify -noverify -in build-system/fake-codesigning/profiles/Widget.mobileprovision > /dev/null
+          echo "All profiles re-signed and verified OK"
+
       - name: Build unsigned IPA
         run: |
           python3 build-system/Make/Make.py \
