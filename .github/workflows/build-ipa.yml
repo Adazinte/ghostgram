@@ -1,4 +1,4 @@
-﻿name: Build Ghostgram IPA
+name: Build Ghostgram IPA
 
 on:
   workflow_dispatch:
@@ -14,12 +14,11 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Cache Bazel disk cache
-        uses: actions/cache@v4
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/telegram-bazel-cache
-          save-always: true
-          key: bazel-cache-ios-${{ hashFiles('versions.json') }}
+          key: bazel-cache-ios-${{ github.run_id }}
           restore-keys: |
             bazel-cache-ios-
 
@@ -48,9 +47,17 @@ jobs:
             build \
             --configurationPath="build-system/template_minimal_development_configuration.json" \
             --codesigningInformationPath="build-system/fake-codesigning" \
+            --disableProvisioningProfiles \
             --buildNumber=10001 \
             --configuration=release_arm64 \
             --outputBuildArtifactsPath="build-artifacts"
+
+      - name: Save Bazel disk cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-cache-ios-${{ github.run_id }}
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
