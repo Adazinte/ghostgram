@@ -14,6 +14,14 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Cache Bazel disk cache
+        uses: actions/cache@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-cache-ios-${{ hashFiles('versions.json') }}
+          restore-keys: |
+            bazel-cache-ios-
+
       - name: Select latest Xcode and patch versions.json
         run: |
           XCODE_PATH=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
