@@ -686,6 +686,25 @@ final class CameraNeo: NSObject, CameraProtocol {
         } else {
             self.backDevice = device
         }
+        if let outputConnection = self.primaryVideoOutput?.connection(with: .video) {
+            outputConnection.automaticallyAdjustsVideoMirroring = false
+            if outputConnection.isVideoMirroringSupported {
+                outputConnection.isVideoMirrored = false
+            }
+        }
+        let mirrored = position == .front
+        DispatchQueue.main.async { [weak self] in
+            if let previewConnection = self?.previewView?.videoPreviewLayer.connection {
+                previewConnection.automaticallyAdjustsVideoMirroring = false
+                if previewConnection.isVideoMirroringSupported {
+                    previewConnection.isVideoMirrored = mirrored
+                }
+            }
+        }
+        self.mediaQueue.async { [weak self] in
+            self?.singleMediaPosition = position
+            self?.singleFramesEnabled = true
+        }
         return true
     }
 
