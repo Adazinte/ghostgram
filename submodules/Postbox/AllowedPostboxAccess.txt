@@ -245,3 +245,4 @@ submodules/UndoUI/Sources/UndoOverlayControllerNode.swift
 submodules/WallpaperBackgroundNode/Sources/WallpaperBackgroundNode.swift
 submodules/WallpaperResources/Sources/WallpaperResources.swift
 submodules/ChatListUI/Sources/GGChatStreakManager.swift
+submodules/ChatListUI/Sources/GGChatStreakManager.swift
