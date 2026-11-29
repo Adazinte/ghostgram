@@ -3879,6 +3879,17 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                 titleRectWidth = max(10.0, titleRectWidth - titleBadgeLayoutAndApplyValue.0.size.width - 8.0)
             }
             
+            if case let .chatList(chatListIndex) = item.index {
+                let streakPeerId = chatListIndex.messageIndex.id.peerId
+                let streakDays = GGChatStreakManager.shared.streak(for: streakPeerId, context: item.context)
+                if streakDays >= 2, let currentTitle = titleAttributedString {
+                    let mutableTitle = NSMutableAttributedString(attributedString: currentTitle)
+                    let streakString = NSAttributedString(string: " 🔥\(streakDays)", font: Font.semibold(13.0), textColor: UIColor(rgb: 0xff6b00))
+                    mutableTitle.append(streakString)
+                    titleAttributedString = mutableTitle
+                }
+            }
+
             let (titleLayout, titleApply) = titleLayout(TextNodeLayoutArguments(attributedString: titleAttributedString, backgroundColor: nil, maximumNumberOfLines: maxTitleLines, truncationType: .end, constrainedSize: CGSize(width: titleRectWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: titleCutout, insets: UIEdgeInsets()))
         
             var inputActivitiesSize: CGSize?
