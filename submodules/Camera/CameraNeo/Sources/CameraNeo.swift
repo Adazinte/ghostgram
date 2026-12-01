@@ -1028,6 +1028,7 @@ final class CameraNeo: NSObject, CameraProtocol {
         let configured = self.configureSingleCameraVideo(position: position, addOutput: false)
         self.session.commitConfiguration()
         self.configureVideoStabilization()
+        self.ggEnforceVideoMirroring(for: position)
         self.logCaptureState(reason: "camera switched")
 
         if !configured {
@@ -1071,6 +1072,26 @@ final class CameraNeo: NSObject, CameraProtocol {
             }
             self.withLockedDevice(device) { device in
                 device.videoZoomFactor = self.clampedZoom(value(device), device: device)
+            }
+            let currentPosition = self.positionValue.with { $0 }
+            self.ggEnforceVideoMirroring(for: currentPosition)
+        }
+    }
+
+    private func ggEnforceVideoMirroring(for position: Camera.Position) {
+        if let outputConnection = self.primaryVideoOutput?.connection(with: .video) {
+            outputConnection.automaticallyAdjustsVideoMirroring = false
+            if outputConnection.isVideoMirroringSupported {
+                outputConnection.isVideoMirrored = false
+            }
+        }
+        let mirrored = position == .front
+        DispatchQueue.main.async { [weak self] in
+            if let previewConnection = self?.previewView?.videoPreviewLayer.connection {
+                previewConnection.automaticallyAdjustsVideoMirroring = false
+                if previewConnection.isVideoMirroringSupported {
+                    previewConnection.isVideoMirrored = mirrored
+                }
             }
         }
     }
