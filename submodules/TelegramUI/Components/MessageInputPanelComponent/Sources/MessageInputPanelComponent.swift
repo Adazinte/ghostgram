@@ -7,6 +7,7 @@ import SwiftSignalKit
 import TelegramCore
 import AppBundle
 import TextFieldComponent
+import ChatTextInputActionButtonsNode // GHOST: formatting toolbar point
 import BundleIconComponent
 import AccountContext
 import TelegramPresentationData
@@ -915,6 +916,9 @@ public final class MessageInputPanelComponent: Component {
         }
         
         override public func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            if let result = ggFormattingToolbarHitTest(self, point: point, event: event) { // GHOST: the formatting toolbar over the top edge (GGInputBarHooks.toolbarHitTest)
+                return result
+            }
             let result = super.hitTest(point, with: event)
             
             if let _ = self.textField.view, let currentEmojiSuggestion = self.textFieldExternalState.currentEmojiSuggestion, let currentEmojiSuggestionView = self.currentEmojiSuggestionView {
@@ -3122,6 +3126,9 @@ public final class MessageInputPanelComponent: Component {
                     componentView.adjustBackground(relativePositionX: floor(globalPosition.x - viewFrame.minX))
                 }
             }
+            
+            // GHOST: the formatting toolbar above the composer, its subview over the top edge (GGInputBarHooks.formattingToolbar, SG-F11)
+            ggUpdateFormattingToolbar(GGFormattingToolbarRequest(hostView: self, panelFrame: CGRect(origin: CGPoint(), size: size), isFocused: (self.textField.view as? TextFieldComponent.View)?.hasFirstResponder() ?? false, theme: component.theme, transition: .immediate))
             
             return size
         }

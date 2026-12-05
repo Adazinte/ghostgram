@@ -360,6 +360,8 @@ public final class TabBarComponent: Component {
     public let axis: Axis
     /// Icons without labels, on either axis.
     public let isCompact: Bool
+    // GHOST: tab bar organizer style — labels, wide bar, height (GGTabBarHooks); .upstream elsewhere
+    public let ggStyle: GGTabBarStyle
     
     public init(
         theme: PresentationTheme,
@@ -371,8 +373,10 @@ public final class TabBarComponent: Component {
         selectedId: AnyHashable?,
         outerInsets: UIEdgeInsets,
         axis: Axis,
-        isCompact: Bool
+        isCompact: Bool,
+        ggStyle: GGTabBarStyle = .upstream // GHOST: see the property
     ) {
+        self.ggStyle = ggStyle // GHOST: see the property
         self.theme = theme
         self.tintSelectedItem = tintSelectedItem
         self.isLiftedStateEnabled = isLiftedStateEnabled
@@ -414,6 +418,9 @@ public final class TabBarComponent: Component {
             return false
         }
         if lhs.isCompact != rhs.isCompact {
+            return false
+        }
+        if lhs.ggStyle != rhs.ggStyle { // GHOST: see the property
             return false
         }
         return true
@@ -671,7 +678,7 @@ public final class TabBarComponent: Component {
         
         func update(component: TabBarComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             let innerInset: CGFloat = 4.0
-            let availableSize = CGSize(width: min(500.0, availableSize.width), height: availableSize.height)
+            let availableSize = component.axis == .vertical ? CGSize(width: min(500.0, availableSize.width), height: availableSize.height) : CGSize(width: ggTabBarAvailableWidth(component.ggStyle.isWide ? availableSize.width : min(500.0, availableSize.width), style: component.ggStyle, itemCount: component.items.count, hasSearch: component.search != nil, isSearchActive: component.search?.isActive == true, searchButtonWidth: 48.0 + innerInset * 2.0), height: availableSize.height) // GHOST: wide tab bar; a narrow one fits its tabs (GGTabBarStyle.fitsItems); the vertical bar is Telegram's
             
             let previousComponent = self.component
             // A new axis or mode is applied without animation, so the capsule does not morph through
@@ -690,7 +697,7 @@ public final class TabBarComponent: Component {
             
             self.overrideUserInterfaceStyle = component.theme.overallDarkAppearance ? .dark : .light
 
-            let barHeight: CGFloat = 56.0 + innerInset * 2.0
+            let barHeight: CGFloat = component.ggStyle.baseItemHeight + component.ggStyle.heightOffset + innerInset * 2.0 // GHOST: tab bar height; compact without labels
 
             var unboundItemWidths: [CGFloat] = []
             var validIds: [AnyHashable] = []
@@ -715,10 +722,11 @@ public final class TabBarComponent: Component {
                         showsTitle: true,
                         isSelected: false,
                         tintSelectedItem: true,
-                        isUnconstrained: true
+                        isUnconstrained: true,
+                        ggStyle: component.ggStyle // GHOST: tab bar style
                     )),
                     environment: {},
-                    containerSize: CGSize(width: 200.0, height: 56.0)
+                    containerSize: CGSize(width: 200.0, height: component.ggStyle.baseItemHeight) // GHOST: compact without labels
                 )
                 unboundItemWidths.append(itemSize.width)
             }
@@ -727,7 +735,7 @@ public final class TabBarComponent: Component {
             if search != nil {
                 availableLength -= barHeight + 8.0
             }
-            let itemsLayout = tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: unboundItemWidths, availableLength: availableLength)
+            let itemsLayout = ggTabBarItemsLayout(tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: unboundItemWidths, availableLength: availableLength), style: component.ggStyle, axis: component.axis, isCompact: component.isCompact) // GHOST: tab height of the organizer style
             let tabsSize = itemsLayout.size
 
             var selectedItemFrame: CGRect?
@@ -772,7 +780,8 @@ public final class TabBarComponent: Component {
                         showsTitle: !component.isCompact,
                         isSelected: false,
                         tintSelectedItem: component.tintSelectedItem,
-                        isUnconstrained: false
+                        isUnconstrained: false,
+                        ggStyle: component.ggStyle // GHOST: tab bar style
                     )),
                     environment: {},
                     containerSize: itemSize
@@ -786,7 +795,8 @@ public final class TabBarComponent: Component {
                         showsTitle: !component.isCompact,
                         isSelected: true,
                         tintSelectedItem: component.tintSelectedItem,
-                        isUnconstrained: false
+                        isUnconstrained: false,
+                        ggStyle: component.ggStyle // GHOST: tab bar style
                     )),
                     environment: {},
                     containerSize: itemSize
@@ -956,8 +966,10 @@ private final class ItemComponent: Component {
     let isSelected: Bool
     let tintSelectedItem: Bool
     let isUnconstrained: Bool
+    let ggStyle: GGTabBarStyle // GHOST: tab bar style (labels, hidden titles)
     
-    init(item: TabBarComponent.Item, theme: PresentationTheme, isSearchActive: Bool, showsTitle: Bool, isSelected: Bool, tintSelectedItem: Bool, isUnconstrained: Bool) {
+    init(item: TabBarComponent.Item, theme: PresentationTheme, isSearchActive: Bool, showsTitle: Bool, isSelected: Bool, tintSelectedItem: Bool, isUnconstrained: Bool, ggStyle: GGTabBarStyle = .upstream) {
+        self.ggStyle = ggStyle // GHOST: see the property
         self.item = item
         self.theme = theme
         self.isSearchActive = isSearchActive
@@ -987,6 +999,9 @@ private final class ItemComponent: Component {
             return false
         }
         if lhs.isUnconstrained != rhs.isUnconstrained {
+            return false
+        }
+        if lhs.ggStyle != rhs.ggStyle { // GHOST: see the property
             return false
         }
         return true
@@ -1116,7 +1131,7 @@ private final class ItemComponent: Component {
 
             switch component.item.content {
             case let .tabBarItem(tabBarItem):
-                title = tabBarItem.title ?? " "
+                title = (component.ggStyle == .upstream ? tabBarItem.title : ggTabBarItemTitle(tabBarItem)) ?? " " // GHOST: own tab labels (GGTabBarHooks.itemTitle)
                 badgeValue = tabBarItem.badgeValue
 
                 if let animationName = tabBarItem.animationName {
@@ -1153,7 +1168,7 @@ private final class ItemComponent: Component {
                         environment: {},
                         containerSize: CGSize(width: floor(48.0 * animationScale), height: floor(48.0 * animationScale))
                     )
-                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: -4.0, height: iconSize.height)), size: iconSize).offsetBy(dx: tabBarItem.animationOffset.x, dy: tabBarItem.animationOffset.y)
+                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: -4.0, height: iconSize.height) + ggTabBarIconShift(component, availableHeight: availableSize.height)), size: iconSize).offsetBy(dx: tabBarItem.animationOffset.x, dy: tabBarItem.animationOffset.y) // GHOST: hidden labels / height
                     if let animationIconView = animationIcon.view {
                         if animationIconView.superview == nil {
                             if let badgeView = self.badge?.view {
@@ -1191,7 +1206,7 @@ private final class ItemComponent: Component {
                         environment: {},
                         containerSize: CGSize(width: 100.0, height: 100.0)
                     )
-                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: 3.0, height: iconSize.height)), size: iconSize)
+                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: 3.0, height: iconSize.height) + ggTabBarIconShift(component, availableHeight: availableSize.height)), size: iconSize) // GHOST: hidden labels / height
                     if let imageIconView = imageIcon.view {
                         if imageIconView.superview == nil {
                             if let badgeView = self.badge?.view {
@@ -1304,7 +1319,7 @@ private final class ItemComponent: Component {
                     self.contextContainerView.contentView.addSubview(titleView)
                 }
                 titleView.frame = titleFrame
-                alphaTransition.setAlpha(view: titleView, alpha: (component.isSearchActive || !component.showsTitle) ? 0.0 : 1.0)
+                alphaTransition.setAlpha(view: titleView, alpha: (component.isSearchActive || !component.showsTitle || component.ggStyle.hidesTitles) ? 0.0 : 1.0) // GHOST: hidden labels
             }
 
             if let badgeText = badgeValue, !badgeText.isEmpty {
@@ -1330,7 +1345,7 @@ private final class ItemComponent: Component {
                     containerSize: CGSize(width: 100.0, height: 100.0)
                 )
                 let contentWidth: CGFloat = 25.0
-                let badgeFrame = CGRect(origin: CGPoint(x: floor(availableSize.width / 2.0) + contentWidth - badgeSize.width - 1.0, y: 5.0 + badgeOffsetY), size: badgeSize)
+                let badgeFrame = CGRect(origin: CGPoint(x: floor(availableSize.width / 2.0) + contentWidth - badgeSize.width - 1.0, y: 5.0 + badgeOffsetY + ggTabBarBadgeShift(component, availableHeight: availableSize.height)), size: badgeSize) // GHOST: the badge follows its icon (hidden labels / height)
                 if let badgeView = badge.view {
                     if badgeView.superview == nil {
                         self.contextContainerView.contentView.addSubview(badgeView)
@@ -1362,4 +1377,35 @@ private final class ItemComponent: Component {
     func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
     }
+}
+
+// GHOST: the unread badge moves with a tab's icon (custom items keep Telegram's icon place, and their badge too).
+private func ggTabBarBadgeShift(_ component: ItemComponent, availableHeight: CGFloat) -> CGFloat {
+    if case .tabBarItem = component.item.content {
+        return ggTabBarIconShift(component, availableHeight: availableHeight)
+    }
+    return 0.0
+}
+
+// GHOST: vertical shift of a tab icon, kept in the middle of a taller item. Telegram's icon places
+// already center it in the compact 40 pt tab without labels (Swiftgram's places, unshifted). An item
+// without a title (Telegram's own compact bar) is centered by `iconY` already.
+private func ggTabBarIconShift(_ component: ItemComponent, availableHeight: CGFloat) -> CGFloat {
+    if component.ggStyle == .upstream || !component.showsTitle {
+        return 0.0
+    }
+    return floor(max(0.0, availableHeight - component.ggStyle.baseItemHeight) * 0.5)
+}
+
+// GHOST: the horizontal bar's tabs at the organizer style's height — 40 pt without labels (Swiftgram's compact
+// bar), plus «Высота панели». Telegram's own compact and vertical bars keep their thickness.
+private func ggTabBarItemsLayout(_ layout: TabBarItemsLayout, style: GGTabBarStyle, axis: TabBarAxis, isCompact: Bool) -> TabBarItemsLayout {
+    if style == .upstream || axis != .horizontal {
+        return layout
+    }
+    let thickness = (isCompact ? tabBarCompactItemThickness : style.baseItemHeight) + style.heightOffset
+    var result = layout
+    result.itemFrames = layout.itemFrames.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: thickness) }
+    result.size.height = thickness + tabBarInnerInset * 2.0
+    return result
 }

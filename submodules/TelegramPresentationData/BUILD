@@ -5,7 +5,10 @@ swift_library(
     module_name = "TelegramPresentationData",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # GHOST: PresentationData transformer chain (GGThemeHooks)
+        "//Ghostgram/GGHooks:TelegramPresentationDataHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -22,6 +25,8 @@ swift_library(
         "//submodules/TinyThumbnail:TinyThumbnail",
         "//submodules/FastBlur:FastBlur",
         "//Telegram:PresentationStrings",
+        # GHOST: hook points
+        "//Ghostgram/GGCore:GGCore",
     ],
     visibility = [
         "//visibility:public",

@@ -350,7 +350,7 @@ public final class ShareScreen: ViewControllerComponentContainer {
             contentReady.set(.single(true))
         }
         self.caption = NSAttributedString(string: presetText ?? "")
-        super.init(context: context, component: ShareScreenComponent(model: self.model, sender: self.sender, externalShare: externalShare, initialCaption: self.caption, hasStory: shareStory != nil, animateOut: self.animateOut), navigationBarAppearance: .none, statusBarStyle: .ignore, theme: forceTheme.map { .custom($0) } ?? .default, updatedPresentationData: updatedPresentationData)
+        super.init(context: context, component: ShareScreenComponent(model: self.model, sender: self.sender, externalShare: externalShare, initialCaption: self.caption, hasStory: shareStory != nil, animateOut: self.animateOut), navigationBarAppearance: .none, statusBarStyle: .ignore, theme: forceTheme != nil ? .custom(forceTheme!) : .default, updatedPresentationData: updatedPresentationData)
         self.navigationPresentation = .flatModal
         self.configureSender()
         if let externalConfiguration {

@@ -60,6 +60,8 @@ swift_library(
         "//submodules/Utils/DeviceModel",
         "//submodules/LottieBinding:LottieBinding",
         "//submodules/LottieSettings:LottieSettings",
+        # GHOST: Ghostgram round video settings and frame processor
+        "//Ghostgram/Features/CameraMasks:GGCameraPipeline",
     ],
     visibility = [
         "//visibility:public",

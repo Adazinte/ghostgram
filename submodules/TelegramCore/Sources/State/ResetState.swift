@@ -123,7 +123,8 @@ func _internal_resetAccountState(postbox: Postbox, network: Network, accountPeer
                 }
                 
                 if let replacePinnedItemIds = fetchedChats.pinnedItemIds {
-                    transaction.setPinnedItemIds(groupId: .root, itemIds: replacePinnedItemIds.map(PinnedItemId.peer))
+                    // GHOST: features keep a local tail of pins (GGPinnedChatsHooks.listFromServer)
+                    transaction.setPinnedItemIds(groupId: .root, itemIds: ggPinnedItemIdsFromServer(replacePinnedItemIds.map(PinnedItemId.peer), groupId: .root, transaction: transaction))
                 }
                 
                 for (peerId, summary) in fetchedChats.mentionTagSummaries {

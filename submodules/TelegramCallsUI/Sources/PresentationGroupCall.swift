@@ -20,6 +20,7 @@ import TemporaryCachedPeerDataManager
 import CallsEmoji
 import TdBinding
 import LiquidGlassShapes
+import GGCallCameraHooks // GHOST: virtual camera capturer (W3-2)
 
 private extension PresentationGroupCallState {
     static func initialValue(myPeerId: PeerId, title: String?, scheduleTimestamp: Int32?, subscribedToScheduled: Bool, isChannel: Bool) -> PresentationGroupCallState {
@@ -811,6 +812,8 @@ public final class PresentationGroupCallImpl: PresentationGroupCall {
     public let isStream: Bool
     private let streamPeerId: EnginePeer.Id?
     private let sharedAudioContext: SharedCallAudioContext?
+    // GHOST: the shared audio device of this call for Ghostgram call features (soundboard)
+    public var ggAudioDevice: OngoingCallContext.AudioDevice? { return self.sharedAudioContext?.audioDevice }
     
     public let isConference: Bool
     private let beginWithVideo: Bool
@@ -3240,7 +3243,7 @@ public final class PresentationGroupCallImpl: PresentationGroupCall {
     
     public func makeOutgoingVideoView(requestClone: Bool, completion: @escaping (PresentationCallVideoView?, PresentationCallVideoView?) -> Void) {
         if self.videoCapturer == nil {
-            let videoCapturer = OngoingCallVideoCapturer()
+            let videoCapturer = GGCallCameraHooks.makeCameraCapturer() ?? OngoingCallVideoCapturer() // GHOST: virtual camera (W3-2, GGCallCameraHooks)
             self.videoCapturer = videoCapturer
         }
 
@@ -3386,7 +3389,7 @@ public final class PresentationGroupCallImpl: PresentationGroupCall {
     
     public func requestVideo() {
         if self.videoCapturer == nil {
-            let videoCapturer = OngoingCallVideoCapturer()
+            let videoCapturer = GGCallCameraHooks.makeCameraCapturer() ?? OngoingCallVideoCapturer() // GHOST: virtual camera (W3-2, GGCallCameraHooks)
             self.videoCapturer = videoCapturer
         }
 
@@ -3448,6 +3451,7 @@ public final class PresentationGroupCallImpl: PresentationGroupCall {
     
     public func switchVideoCamera() {
         self.useFrontCamera = !self.useFrontCamera
+        if let videoCapturer = self.videoCapturer, GGCallCameraHooks.switchCamera(capturer: videoCapturer, isFront: self.useFrontCamera) { return } // GHOST: virtual camera (W3-2, GGCallCameraHooks)
         self.videoCapturer?.switchVideoInput(isFront: self.useFrontCamera)
     }
 

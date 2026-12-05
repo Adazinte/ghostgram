@@ -76,6 +76,8 @@ swift_library(
         "//submodules/FileMediaResourceStatus",
         "//submodules/TelegramUI/Components/MediaEditor/ImageObjectSeparation",
         "//submodules/TelegramUI/Components/MediaAssetsContext",
+        # GHOST: round video quality settings.
+        "//Ghostgram/Features/CameraMasks:GGCameraPipeline",
     ],
     visibility = [
         "//visibility:public",

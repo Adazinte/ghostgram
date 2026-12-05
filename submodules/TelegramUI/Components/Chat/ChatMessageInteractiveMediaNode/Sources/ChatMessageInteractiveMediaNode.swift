@@ -35,6 +35,7 @@ import RangeSet
 import GiftItemComponent
 import MediaResources
 import UIKitRuntimeUtils
+import GGHooks // GHOST: message decorations, capture protection
 
 private struct FetchControls {
     let fetch: (Bool) -> Void
@@ -945,7 +946,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 }
             }
             
-            let hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute })
+            // GHOST: anti-spoiler reveals media spoilers (GGMessageDecorationHooks)
+            let hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !GGMessageDecorationHooks.decoration(for: message, context: context).revealsSpoilers
             var isExtendedMediaPreview = false
             var isInlinePlayableVideo = false
             var isSticker = false
@@ -2024,7 +2026,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                             autoFetchFullSizeThumbnail: true,
                                             continuePlayingWithoutSoundOnLostAudioSession: isInlinePlayableVideo,
                                             placeholderColor: emptyColor,
-                                            captureProtected: associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia,
+                                            captureProtected: GGChatScreenHooks.captureProtection(associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia, context: context, chatLocation: .peer(id: message.id.peerId)), // GHOST: screenshot bypass
                                             storeAfterDownload: { [weak context] in
                                                 guard let context, let peerId else {
                                                     return
@@ -2148,7 +2150,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                 }
                             }
                             
-                            if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }), strongSelf.extendedMediaOverlayNode == nil {
+                            if hasSpoiler, strongSelf.extendedMediaOverlayNode == nil { // GHOST: anti-spoiler (see hasSpoiler)
                                 strongSelf.internallyVisible = false
                             }
                                                         
@@ -2326,7 +2328,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                             }
                             
                             if let updateImageSignal = updateImageSignal {
-                                strongSelf.imageNode.captureProtected = associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia
+                                // GHOST: features may lift capture protection (GGChatScreenHooks.captureProtection)
+                                strongSelf.imageNode.captureProtected = GGChatScreenHooks.captureProtection(associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia, context: context, chatLocation: .peer(id: message.id.peerId))
                                 strongSelf.imageNode.setSignal(updateImageSignal(synchronousLoads, false), attemptSynchronously: synchronousLoads)
 
                                 var imageDimensions: CGSize?
@@ -3090,7 +3093,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 icon = .lock
             }
             displaySpoiler = true
-        } else if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
+        } else if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }), !(self.context.flatMap { GGMessageDecorationHooks.decoration(for: message, context: $0).revealsSpoilers } ?? false) { // GHOST: anti-spoiler
             displaySpoiler = true
         } else if isSecretMedia {
             displaySpoiler = true

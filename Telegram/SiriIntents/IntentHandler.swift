@@ -154,6 +154,7 @@ class DefaultIntentHandler: INExtension, INSendMessageIntentHandling, INSearchFo
         }
         
         self.appGroupUrl = appGroupUrl
+        ggSiriIntentsDidStart(appGroupPath: appGroupUrl.path) // GHOST: Ghostgram core and the shared part of the features (ghost mode for Siri reads), before any account opens
         
         let rootPath = rootPathForBasePath(appGroupUrl.path)
         performAppGroupUpgrades(appGroupPath: appGroupUrl.path, rootPath: rootPath)
@@ -698,7 +699,7 @@ class DefaultIntentHandler: INExtension, INSendMessageIntentHandling, INSearchFo
                         }
                     }
                 }
-                return messages
+                return ggSiriHidingProtectedMessages(messages, accountId: account.id) // GHOST: Siri reads nothing from protected chats (GGContentPrivacyHooks.hidesContent)
                 |> castError(IntentHandlingError.self)
                 |> afterDisposed {
                     account.shouldBeServiceTaskMaster.set(.single(.never))

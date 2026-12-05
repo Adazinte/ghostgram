@@ -1,4 +1,5 @@
 import Foundation
+import GGCore // GHOST: hook points (GGHookPoint.isEmpty)
 import Postbox
 import SwiftSignalKit
 internal import TelegramApi
@@ -4622,6 +4623,8 @@ func replayFinalState(
             case let .DeleteEphemeralMessages(peerId, ids):
                 deleteEphemeralMessages(transaction: transaction, peerId: peerId, ids: ids)
             case let .DeleteMessagesWithGlobalIds(ids):
+                // GHOST: features may keep deleted messages (GGUpdateHooks.messagesWillBeDeleted)
+                let ids = GGUpdateHooks.messagesWillBeDeleted.isEmpty ? ids : ggGlobalMessageIdsToDelete(ids, source: .remoteUpdate, transaction: transaction, accountPeerId: accountPeerId)
                 var resourceIds: [MediaResourceId] = []
                 transaction.deleteMessagesWithGlobalIds(ids, forEachMedia: { media in
                     addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
@@ -4631,6 +4634,8 @@ func replayFinalState(
                 }
                 deletedMessageIds.append(contentsOf: ids.map { .global($0) })
             case let .DeleteMessages(ids):
+                // GHOST: features may keep deleted messages (GGUpdateHooks.messagesWillBeDeleted)
+                let ids = GGUpdateHooks.messagesWillBeDeleted.isEmpty ? ids : ggMessageIdsToDelete(ids, source: .remoteUpdate, transaction: transaction, accountPeerId: accountPeerId)
                 _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
                     addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
                 })
@@ -4640,7 +4645,8 @@ func replayFinalState(
                     updatePeerChatInclusionWithMinTimestamp(transaction: transaction, id: id.peerId, minTimestamp: message.timestamp, forceRootGroupIfNotExists: false)
                 }
                 var resourceIds: [MediaResourceId] = []
-                transaction.deleteMessagesInRange(peerId: id.peerId, namespace: id.namespace, minId: 1, maxId: id.id, forEachMedia: { media in
+                // GHOST: features may keep messages of a cleared history (GGUpdateHooks.historyWillBeCleared)
+                ggDeleteMessagesInRange(transaction: transaction, peerId: id.peerId, namespace: id.namespace, minId: 1, maxId: id.id, source: .remoteUpdate, forEachMedia: { media in
                     addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
                 })
                 if !resourceIds.isEmpty {
@@ -4680,7 +4686,10 @@ func replayFinalState(
                         generatedEvent = reactionGeneratedEvent(previousMessage.reactionsAttribute, message.reactionsAttribute, message: message, transaction: transaction)
                     }
                     
-                    return .update(mergedServerMessageUpdate(previous: previousMessage, updated: message))
+                    var updatedMessage = mergedServerMessageUpdate(previous: previousMessage, updated: message)
+                    // GHOST: features may keep the previous version (GGUpdateHooks.messageWillBeEdited)
+                    if !GGUpdateHooks.messageWillBeEdited.isEmpty { updatedMessage = updatedMessage.withUpdatedAttributes(ggEditedMessageAttributes(previous: previousMessage, updatedText: updatedMessage.text, updatedMedia: updatedMessage.media, attributes: updatedMessage.attributes, accountPeerId: accountPeerId, transaction: transaction)) }
+                    return .update(updatedMessage)
                 })
                 if let generatedEvent = generatedEvent {
                     addedReactionEvents.append(generatedEvent)
@@ -5212,8 +5221,10 @@ func replayFinalState(
                         }
                     })
                     let currentItemIds = transaction.getPeerPinnedThreads(peerId: accountPeerId)
-                    if Set(itemIds) == Set(currentItemIds.map(PeerId.init)) {
-                        transaction.setPeerPinnedThreads(peerId: accountPeerId, threadIds: itemIds.map { $0.toInt64() })
+                    // GHOST: features keep a local tail of Saved Messages pins (GGPinnedChatsHooks.listFromServer)
+                    let storedItemIds = ggPinnedSavedPeerIdsFromServer(itemIds, accountPeerId: accountPeerId, transaction: transaction)
+                    if Set(storedItemIds) == Set(currentItemIds.map(PeerId.init)) { // GHOST: see above
+                        transaction.setPeerPinnedThreads(peerId: accountPeerId, threadIds: storedItemIds.map { $0.toInt64() }) // GHOST: see above
                     } else {
                         addSynchronizePinnedSavedChatsOperation(transaction: transaction, accountPeerId: accountPeerId)
                     }

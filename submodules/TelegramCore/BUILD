@@ -7,7 +7,13 @@ swift_library(
     module_name = "TelegramCore",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # GHOST: GGCore bridge (W1-1) and Core extension points compiled into TelegramCore
+        "//Ghostgram/GGCore:TelegramCoreBridgeSources",
+        "//Ghostgram/GGHooks:TelegramCoreHookSources",
+        # GHOST: TelegramCore points of the Swiftgram-parity features (W5-SG)
+        "//Ghostgram/Features/Extras:TelegramCoreSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -30,6 +36,8 @@ swift_library(
         "//submodules/TelegramCore/FlatBuffers",
         "//submodules/TelegramCore/FlatSerialization",
         "//submodules/MurMurHash32",
+        # GHOST: Ghostgram core (settings, hook points)
+        "//Ghostgram/GGCore:GGCore",
     ],
     visibility = [
         "//visibility:public",

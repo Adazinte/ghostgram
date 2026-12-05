@@ -5,7 +5,10 @@ swift_library(
     module_name = "GiftViewScreen",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # GHOST: menu items of a gift's screen (GGGiftViewHooks, fake gifts), owned by W4-1
+        "//Ghostgram/Features/ProfileExport:GiftViewScreenHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -80,6 +83,9 @@ swift_library(
         "//submodules/Speak",
         "//submodules/TextSelectionNode",
         "//submodules/TranslateUI",
+        # GHOST: GGHookPoint and ContextMenuItem for GGGiftViewHooks
+        "//Ghostgram/GGCore:GGCore",
+        "//submodules/ContextUI:ContextUI",
     ],
     visibility = [
         "//visibility:public",

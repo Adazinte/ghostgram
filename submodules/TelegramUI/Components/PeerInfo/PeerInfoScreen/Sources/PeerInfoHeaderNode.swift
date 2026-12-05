@@ -44,6 +44,8 @@ import PlainButtonComponent
 import BundleIconComponent
 import MarqueeComponent
 import EdgeEffect
+import GGHooks // GHOST: peer info points
+import GGNickBadgeSlot // GHOST: a tap on the nick badge
 
 final class PeerInfoHeaderRegularContentNode: SparseNode {
 }
@@ -1256,7 +1258,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 title = "" //"\u{00A0}"
             }
             if title.isEmpty {
-                if case let .user(user) = peer, let phone = user.phone {
+                // GHOST: features may hide or replace the shown number (GGPeerInfoHooks.displayedPhoneNumber)
+                if case let .user(user) = peer, let phone = GGPeerInfoHooks.phone(user.phone, peerId: user.id, context: self.context) {
                     title = formatPhoneNumber(context: self.context, number: phone)
                 } else if let addressName = peer.addressName {
                     title = "@\(addressName)"
@@ -1270,10 +1273,12 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             smallTitleAttributes = MultiScaleTextState.Attributes(font: Font.medium(28.0), color: .white, shadowColor: titleShadowColor)
             
             if self.isSettings, case let .user(user) = peer {
-                var subtitle = formatPhoneNumber(context: self.context, number: user.phone ?? "")
+                // GHOST: features may hide or replace the shown number (GGPeerInfoHooks.displayedPhoneNumber)
+                var subtitle = GGPeerInfoHooks.phone(user.phone, peerId: user.id, context: self.context).flatMap({ formatPhoneNumber(context: self.context, number: $0) }) ?? ""
                 
                 if let mainUsername = user.addressName, !mainUsername.isEmpty {
-                    subtitle = "\(subtitle) • @\(mainUsername)"
+                    // GHOST: a hidden number leaves the username alone, without the « • » separator in front
+                    subtitle = subtitle.isEmpty ? "@\(mainUsername)" : "\(subtitle) • @\(mainUsername)"
                 }
                 subtitleStringText = subtitle
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: .white)
@@ -1433,7 +1438,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         }
         #endif
 
-        if let starRating = self.currentStarRating {
+        // GHOST: a hidden rating badge takes no room either — the subtitle stays centered (GGPeerInfoHooks.hidesItem)
+        let ggHidesStarRating = GGPeerInfoHooks.hidesItem(.starRating, context: peer.flatMap { GGPeerInfoContext(context: self.context, peer: $0, chatPeer: nil, isSettings: self.isSettings, controller: nil) })
+        if let starRating = self.currentStarRating, !ggHidesStarRating {
             let subtitleRating: ComponentView<Empty>
             var subtitleRatingTransition = ComponentTransition(transition)
             if let current = self.subtitleRating {
@@ -1710,6 +1717,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 nextExpandedIconX += 4.0 + titleExpandedVerifiedIconSize.width
             }
         }
+        // GHOST: room for a feature's mark after the name keeps the name centered (GGPeerInfoHooks.titleTrailingInset)
+        titleHorizontalOffset -= GGPeerInfoHooks.resolvedTitleTrailingInset(context: self.context, peer: peer, isSettings: self.isSettings, titleHeight: titleSize.height) * 0.5
         
         var titleFrame: CGRect
         var subtitleFrame: CGRect
@@ -2789,6 +2798,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             self.updateAvatarMask(transition: .immediate)
         }
         
+        // GHOST: header decorations — badge, GIF background, avatar shape (GGPeerInfoHooks.headerDidLayout)
+        GGPeerInfoHooks.notifyHeaderDidLayout(GGPeerInfoHeader(context: self.context, peer: peer, isSettings: self.isSettings, node: self, width: width, height: resolvedHeight, transition: transition, backgroundContainerView: self.backgroundBannerView, titleStateViews: [TitleNodeStateRegular, TitleNodeStateExpanded].compactMap { self.titleNode.stateNode(forKey: $0)?.view })) // GHOST: no rating view any more — a hidden rating badge is left out above (GGPeerInfoHooks.hidesItem)
         return resolvedHeight
     }
     
@@ -2850,6 +2861,12 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             if let result = customNavigationContentNode.view.hitTest(self.view.convert(point, to: customNavigationContentNode.view), with: event) {
                 return result
             }
+        }
+        
+        // GHOST: the nick badge after the name. The name lives in a zero-size container, so UIKit never
+        // reaches the badge on its own and a tap on it showed nothing (GGNickBadgeSlot)
+        if !(self.state?.isEditing ?? false), let ggBadgeView = GGNickBadgeSlot.tappableBadgeView(at: point, in: self.view) {
+            return ggBadgeView
         }
         
         let setByFrame = self.avatarListNode.listContainerNode.setByYouNode.view.convert(self.avatarListNode.listContainerNode.setByYouNode.bounds, to: self.view).insetBy(dx: -44.0, dy: 0.0)

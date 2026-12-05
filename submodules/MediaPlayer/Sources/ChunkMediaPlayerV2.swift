@@ -169,6 +169,8 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         var notifiedHasSound: Bool = false
         var seekFromMinTimestamp: Double?
         var audioBufferTimingState: AudioBufferTimingState?
+        // GHOST: playback equalizer of this player's audio (GGPlaybackEqualizer)
+        var ggEqualizer: GGPlaybackEqualizer?
     }
     
     private static let sharedDataQueue = Queue(name: "ChunkMediaPlayerV2-DataQueue")
@@ -266,8 +268,12 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         self.onSeeked = onSeeked
         self.playerNode = playerNode
         
+        // GHOST: playback equalizer kind: audio, round video or video (GGPlaybackEqualizer)
+        let ggEqualizerKind: GGPlaybackEqualizerKind = !video ? .audio : (isAudioVideoMessage ? .roundVideo : .video)
         self.loadedPartsMediaData = QueueLocalObject(queue: self.dataQueue, generate: {
-            return LoadedPartsMediaData()
+            let data = LoadedPartsMediaData()
+            data.ggEqualizer = GGPlaybackEqualizer(kind: ggEqualizerKind) // GHOST: playback equalizer
+            return data
         })
         
         self.isSoundEnabled = enableSound
@@ -1216,6 +1222,7 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                             sampleBuffer,
                             state: &loadedPartsMediaData.audioBufferTimingState
                         )
+                        loadedPartsMediaData.ggEqualizer?.process(sampleBuffer: sampleBuffer) // GHOST: playback equalizer, in place
                     }
                     /*if !isVideo {
                         print("Enqueue audio \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value) next: \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value + 1024)")
@@ -1266,6 +1273,9 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                     /*if isVideo {
                         print("Enqueue video \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value)")
                     }*/
+                    if !isVideo {
+                        loadedPartsMediaData.ggEqualizer?.process(sampleBuffer: sampleBuffer) // GHOST: playback equalizer, in place
+                    }
                     /*if !isVideo {
                         print("Enqueue audio \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value) next: \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value + 1024)")
                     }*/

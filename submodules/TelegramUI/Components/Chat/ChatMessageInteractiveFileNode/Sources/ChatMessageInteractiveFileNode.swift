@@ -35,6 +35,8 @@ import AnimatedCountLabelNode
 import AudioWaveform
 import DeviceProximity
 import ShimmeringLinkNode
+import GGCore // GHOST: strings of the transcription notices
+import GGVoiceTranscription // GHOST: transcription for everyone (Premium → Telegram, otherwise Apple Speech), word bubbles
 
 private struct FetchControls {
     let fetch: (Bool) -> Void
@@ -154,6 +156,13 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
     private var playerUpdateTimer: SwiftSignalKit.Timer?
     private var playerStatus: MediaPlayerStatus? {
         didSet {
+            // GHOST: this message became the playing item after a tap on a word: seek to that word
+            if let pending = self.ggPendingWordSeek, self.playerStatus != nil {
+                self.ggPendingWordSeek = nil
+                if CACurrentMediaTime() - pending.requestedAt < 5.0, let context = self.context, let message = self.message, let type = peerMessageMediaPlayerType(EngineMessage(message)) {
+                    context.sharedContext.mediaManager.playlistControl(.seek(pending.timestamp), type: type)
+                }
+            }
             if self.playerStatus != oldValue {
                 if let playerStatus = playerStatus, case .playing = playerStatus.status {
                     self.ensureHasTimer()
@@ -211,6 +220,10 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         }
     }
     private var isWaitingForCollapse: Bool = false
+    
+    // GHOST: word bubbles over the transcription and the word a tap asked to play from (GGVoiceWordBubblesNode)
+    var ggWordBubblesNode: GGVoiceWordBubblesNode?
+    private var ggPendingWordSeek: (timestamp: Double, requestedAt: Double)?
     
     private var hapticFeedback: HapticFeedback?
     
@@ -339,6 +352,17 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
     
     @objc private func fileTap(_ recognizer: UITapGestureRecognizer) {
         if case .ended = recognizer.state {
+            // GHOST: a tap on a word bubble plays THIS message from that word (GGVoiceWordBubblesNode)
+            if let word = self.ggWord(at: recognizer.location(in: self.view)), let context = self.context, let message = self.message, let type = peerMessageMediaPlayerType(EngineMessage(message)) {
+                if self.playerStatus != nil {
+                    context.sharedContext.mediaManager.playlistControl(.seek(word.start), type: type)
+                    context.sharedContext.mediaManager.playlistControl(.playback(.play), type: type)
+                } else {
+                    self.ggPendingWordSeek = (word.start, CACurrentMediaTime())
+                    self.activateLocalContent()
+                }
+                return
+            }
             if let streamingCacheStatusFrame = self.streamingCacheStatusFrame, streamingCacheStatusFrame.contains(recognizer.location(in: self.view)) {
                 self.cacheProgressPressed()
             } else {
@@ -359,8 +383,10 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let premiumConfiguration = PremiumConfiguration.with(appConfiguration: arguments.context.currentAppConfiguration.with { $0 })
         
+        // GHOST: the engine is chosen now, by the account's live Premium (owner's decision 2026-10-21): Apple Speech has no trial limits
+        let ggUsesAppleSpeech = GGVoiceTranscription.usesAppleSpeech(context: context)
         let transcriptionText = self.forcedAudioTranscriptionText ?? transcribedText(message: EngineMessage(message))
-        if transcriptionText == nil && !arguments.associatedData.alwaysDisplayTranscribeButton.providedByGroupBoost {
+        if transcriptionText == nil && !arguments.associatedData.alwaysDisplayTranscribeButton.providedByGroupBoost && !ggUsesAppleSpeech { // GHOST: no Premium gate for Apple Speech
             if premiumConfiguration.audioTransciptionTrialCount > 0 {
                 if !arguments.associatedData.isPremium {
                     if self.presentAudioTranscriptionTooltip(finished: false) {
@@ -419,7 +445,23 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                 self.audioTranscriptionState = .inProgress
                 self.requestUpdateLayout(true)
                 
-                if context.sharedContext.immediateExperimentalUISettings.localTranscription {
+                if ggUsesAppleSpeech {
+                    // GHOST: Apple Speech: downloads the file first, keeps the word timings, leaves no temporary files (GGVoiceTranscription)
+                    self.transcribeDisposable = (GGVoiceTranscription.transcribeWithAppleSpeech(context: context, message: message)
+                    |> deliverOnMainQueue).startStrict(next: { [weak self] outcome in
+                        guard let strongSelf = self else {
+                            return
+                        }
+                        strongSelf.transcribeDisposable?.dispose()
+                        strongSelf.transcribeDisposable = nil
+                        if case .notAuthorized = outcome, let arguments = strongSelf.arguments {
+                            strongSelf.audioTranscriptionState = .collapsed
+                            strongSelf.requestUpdateLayout(true)
+                            let presentationData = arguments.context.sharedContext.currentPresentationData.with { $0 }
+                            arguments.controllerInteraction.presentControllerInCurrent(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: GGStrings.Voice.Transcription.notAuthorized, timeout: nil, customUndoText: nil), elevatedLayout: false, position: .top, animateInAsReplacement: false, action: { _ in return false }), nil)
+                        }
+                    })
+                } else if context.sharedContext.immediateExperimentalUISettings.localTranscription {
                     let appLocale = presentationData.strings.baseLanguageCode
                     
                     let signal: Signal<LocallyTranscribedAudio?, NoError> = context.engine.data.get(TelegramEngine.EngineData.Item.Messages.Message(id: message.id))
@@ -786,6 +828,10 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                             displayTranscribe = true
                         }
                     }
+                    // GHOST: the transcribe button is shown to everyone (owner's decision 2026-10-21)
+                    if GGVoiceTranscription.showsTranscribeButton() {
+                        displayTranscribe = true
+                    }
                 }
                 
                 let transcribedText = forcedAudioTranscriptionText ?? transcribedText(message: EngineMessage(arguments.message))
@@ -800,7 +846,8 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                 }
                 
                 let currentTime = Int32(Date().timeIntervalSince1970)
-                if transcribedText == nil, let cooldownUntilTime = arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, cooldownUntilTime > currentTime {
+                // GHOST: Apple Speech has no trial cooldown: the lock only applies to Telegram's server engine
+                if transcribedText == nil, !GGVoiceTranscription.usesAppleSpeech(context: arguments.context), let cooldownUntilTime = arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, cooldownUntilTime > currentTime {
                     updatedAudioTranscriptionState = .locked
                 }
                 
@@ -1256,6 +1303,13 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                                     textSelectionNode.updateLayout()
                                 }
                             }
+                            
+                            // GHOST: word bubbles with the exact timings of an Apple Speech transcription (GGVoiceWordBubblesNode)
+                            var ggIsExpanded = false
+                            if case .expanded = effectiveAudioTranscriptionState {
+                                ggIsExpanded = true
+                            }
+                            strongSelf.ggUpdateWordBubbles(message: arguments.message, shownText: ggIsExpanded ? textString?.string : nil, color: messageTheme.mediaActiveControlColor)
                             
                             if let statusSizeAndApply = statusSizeAndApply {
                                 let statusFrame: CGRect
@@ -2056,9 +2110,14 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                     guard let strongSelf = self, let item = strongSelf.arguments else {
                         return
                     }
+                    // GHOST: «Цитировать» puts the selected words of the transcription into the input as a block quote
+                    if case .quote = action {
+                        ggInsertTranscriptionQuote(controllerInteraction: item.controllerInteraction, message: item.message, text: text.string)
+                        return
+                    }
                     item.controllerInteraction.performTextSelectionAction(item.message, true, text, nil, action)
                 })
-                textSelectionNode.enableQuote = false
+                textSelectionNode.enableQuote = true // GHOST: quote the transcription (upstream: false)
                 self.textSelectionNode = textSelectionNode
                 self.textClippingNode.addSubnode(textSelectionNode)
                 self.textClippingNode.insertSubnode(textSelectionNode.highlightAreaNode, belowSubnode: self.textNode)

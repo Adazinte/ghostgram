@@ -30,6 +30,8 @@ import ChatListHeaderNoticeComponent
 import ChatListFilterTabContainerNode
 import GlassControls
 import SideColumnLayout
+import GGHooks // GHOST: chat list chrome points
+import ChatListTitleView // GHOST: folder strip and header style (GGChatListStyleHooks)
 
 public enum ChatListContainerNodeFilter: Equatable {
     case all
@@ -606,11 +608,13 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
         let filtersLimit = self.filtersLimit.flatMap({ $0 + 1 }) ?? Int32(self.availableFilters.count)
         let maxFilterIndex = min(Int(filtersLimit), self.availableFilters.count) - 1
 
+        // GHOST: features may turn off the story camera swipe (GGChatListChromeHooks.storyCameraSwipe) — last conjunct
         let canOpenStoryCamera = self.validLayout?.0.metrics.widthClass == .compact
             && self.availableFilters.first?.id == self.selectedId
             && !recognizer.currentAllowedDirections.intersection(.right).isEmpty
             && self.controller?.isStoryPostingAvailable == true
             && !(self.context.sharedContext.callManager?.hasActiveCall ?? false)
+            && GGChatListChromeHooks.allowsStoryCameraSwipe(context: self.context) // GHOST: see above
         let hasLiveStream = canOpenStoryCamera && self.controller?.chatListHeaderView()?.storyPeerListView()?.isLiveStreaming == true
         
         switch recognizer.state {
@@ -1180,6 +1184,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
     
     private var toolbar: ComponentView<Empty>?
     var toolbarData: Toolbar?
+    let ggBottomFolderStrip = GGChatListBottomFolderStrip() // GHOST: «Папки внизу» host (GGChatListFolderStrip.atBottom)
     var toolbarActionSelected: ((ToolbarActionOption) -> Void)?
     
     private var isSearchDisplayControllerActive: ChatListNavigationBar.ActiveSearch?
@@ -1576,6 +1581,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 }
                 
                 let isEditing = self.isReorderingFilters || (self.mainContainerNode.currentItemNode.currentState.editing && !self.didBeginSelectingChatsWhileEditing)
+                let ggStrip = ggChatListFolderStrip(context: self.context) // GHOST: folder strip style (GGChatListStyleHooks.folderStrip)
                 
                 tabs = AnyComponent(HorizontalTabsComponent(
                     context: self.context,
@@ -1588,7 +1594,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                         switch entry {
                         case .all:
                             id = Int32.min
-                            title = HorizontalTabsComponent.Tab.Title(text: self.presentationData.strings.ChatList_Tabs_All, entities: [], enableAnimations: false)
+                            title = HorizontalTabsComponent.Tab.Title(text: ggStrip.allChatsTitle ?? self.presentationData.strings.ChatList_Tabs_All, entities: [], enableAnimations: false) // GHOST: see ggStrip
                             isMainTab = true
                         case let .filter(idValue, text, unread):
                             id = AnyHashable(idValue)
@@ -1680,14 +1686,19 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                     },
                     selectedTab: selectedTab,
                     isEditing: isEditing,
-                    liftWhileSwitching: layout.deviceMetrics.type != .tablet
+                    liftWhileSwitching: layout.deviceMetrics.type != .tablet,
+                    ggCompactSpacing: ggStrip.compactTabs // GHOST: see ggStrip
                 ))
             }
                 
+            // GHOST: «Папки внизу» — the tabs go to a strip above the tab bar (GGChatListFolderStrip.atBottom)
+            tabs = self.ggBottomFolderStrip.takeTabs(tabs, context: self.context, layout: layout, theme: self.presentationData.theme, parentView: self.view, aboveView: self.mainContainerNode.view,
+                isHidden: self.isSearchDisplayControllerActive != nil || self.inlineStackContainerNode != nil, transition: transition)
             navigationHeaderPanels = AnyComponent(HeaderPanelContainerComponent(
                 theme: self.presentationData.theme,
                 tabs: tabs,
-                panels: panels
+                panels: panels,
+                ggTabsHeightOffset: tabs == nil ? 0.0 : ggChatListFolderStrip(context: self.context).heightOffset // GHOST: folder strip height (GGChatListStyleHooks.folderStrip)
             ))
         }
         
@@ -1721,7 +1732,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 leftInset: layout.safeInsets.left,
                 rightInset: layout.safeInsets.right,
                 trailingButtonsInset: layout.navigationBarTrailingButtonsInset,
-                search: ChatListNavigationBar.Search(isEnabled: true),
+                search: ggChatListHidesSearchField(context: self.context) ? nil : ChatListNavigationBar.Search(isEnabled: true), // GHOST: features may hide the search field (GGChatListStyleHooks.hidesSearchField)
                 activeSearch: self.isSearchDisplayControllerActive,
                 primaryContent: headerContent?.primaryContent,
                 secondaryContent: headerContent?.secondaryContent,
@@ -1900,6 +1911,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
         insets.top += navigationBarHeight
         insets.left += layout.safeInsets.left
         insets.right += layout.safeInsets.right
+        insets.bottom += self.ggBottomFolderStrip.reservedHeight // GHOST: the list ends above the folder strip («Папки внизу», laid out in updateNavigationBar)
         
         if let toolbarData = self.toolbarData {
             var panelsBottomInset: CGFloat = layout.insets(options: []).bottom
@@ -2067,6 +2079,8 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
             navigationBarComponentView.deferScrollApplication = false
             navigationBarComponentView.applyCurrentScroll(transition: ComponentTransition(transition))
         }
+        // GHOST: chat list chrome features adjust the laid-out screen (GGChatListChromeHooks.containerDidLayout)
+        GGChatListChromeHooks.notifyContainerDidLayout(context: self.context, node: self, layout: layout, navigationBarHeight: navigationBarHeight, transition: transition, bottomAccessoryHeight: self.ggBottomFolderStrip.reservedHeight, contentView: self.mainContainerNode.view) // GHOST: + the list's view (decorations go right above it, under the folder strip)
     }
     
     @MainActor
