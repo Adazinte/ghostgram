@@ -10,6 +10,7 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        "//submodules/TelegramUI/Components/StaticGlassBackground",
         # GHOST: Ghostgram hook points
         "//Ghostgram/GGCore:GGCore",
         "//Ghostgram/GGHooks:GGHooks",

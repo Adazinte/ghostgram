@@ -13,6 +13,8 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        "//submodules/TelegramUI/Components/StaticGlassBackground",
+        "//submodules/TelegramUI/Components/GlassBackgroundComponent",
         # GHOST: appearance snapshot, online dot (W2-4)
         "//Ghostgram/Features/Appearance:GGAppearanceSettings",
         "//submodules/PeerOnlineMarkerNode:PeerOnlineMarkerNode",
