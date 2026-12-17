@@ -3,7 +3,7 @@ name: Build Ghostgram IPA
 on:
   workflow_dispatch:
   push:
-    branches: [update-release-13.2]
+    branches: [update-release-13.2, update-13.5]
 
 jobs:
   build:
