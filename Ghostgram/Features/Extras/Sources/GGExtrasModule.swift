@@ -14,6 +14,7 @@ public enum GGExtrasModule {
         GGExtrasSelection.register()
         GGExtrasLinks.register()
         GGExtrasAutolock.register()
+        GGExtrasMuteIntervals.register()
         GGExtrasRoutes.register()
         GGExtrasMigrations.register()
     }

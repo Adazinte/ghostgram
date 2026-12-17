@@ -16,6 +16,7 @@ import WalletContext
 import WalletSendScreen
 import PeerInfoData
 import GGHooks // GHOST: peer info points
+import GGFeaturesShared // GHOST: Swiftgram-parity settings (W5-SG)
 
 extension PeerInfoScreenNode {
     func performButtonAction(key: PeerInfoHeaderButtonKey, buttonNode: PeerInfoHeaderButtonNode?, gesture: ContextGesture?) {
@@ -107,12 +108,13 @@ extension PeerInfoScreenNode {
                     })))
                     subItems.append(.separator)
                     
-                    let presetValues: [Int32] = [
+                    // GHOST: extra «Отключить на…» intervals (GGExtrasPolicy.mutePresetValues)
+                    let presetValues: [Int32] = GGExtrasPolicy.mutePresetValues([
                         1 * 60 * 60,
                         8 * 60 * 60,
                         1 * 24 * 60 * 60,
                         7 * 24 * 60 * 60
-                    ]
+                    ])
                     
                     for value in presetValues {
                         subItems.append(.action(ContextMenuActionItem(text: muteForIntervalString(strings: strongSelf.presentationData.strings, value: value), icon: { _ in

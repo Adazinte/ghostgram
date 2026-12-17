@@ -17,6 +17,8 @@ swift_library(
         ":GGExtrasHooks",
         "//Ghostgram/GGCore:GGCore",
         "//Ghostgram/GGHooks:GGHooks",
+        # GHOST: the profile mute menu's intervals point (GGProfileModelHooks.muteIntervals)
+        "//submodules/TelegramUI/Components/PeerInfo/ProfileModel:ProfileModel",
         "//Ghostgram/GGSettingsUI:GGSettingsUI",
         "//Ghostgram/Features/Shared:GGFeaturesShared",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",

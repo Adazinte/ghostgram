@@ -757,12 +757,13 @@ public func chatForumTopicMenuItems(context: AccountContext, peerId: EnginePeer.
                     })))
                     subItems.append(.separator)*/
                     
-                    let presetValues: [Int32] = [
+                    // GHOST: extra «Отключить на…» intervals (GGExtrasPolicy.mutePresetValues)
+                    let presetValues: [Int32] = GGExtrasPolicy.mutePresetValues([
                         1 * 60 * 60,
                         8 * 60 * 60,
                         1 * 24 * 60 * 60,
                         7 * 24 * 60 * 60
-                    ]
+                    ])
                     
                     for value in presetValues {
                         subItems.append(.action(ContextMenuActionItem(text: muteForIntervalString(strings: presentationData.strings, value: value), icon: { _ in

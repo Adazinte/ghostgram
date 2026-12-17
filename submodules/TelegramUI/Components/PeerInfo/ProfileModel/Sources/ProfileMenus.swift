@@ -229,7 +229,7 @@ let profileMuteIntervals: [Int32] = [3600, 28800, 86400, 604800]
 
 func profileMuteMenu(_ state: ProfileNotificationState) -> [ProfileMenuEntry] {
     var muteFor: [ProfileMenuEntry] = [entry(.back, nil), .separator]
-    for interval in profileMuteIntervals {
+    for interval in GGProfileModelHooks.transformMuteIntervals(profileMuteIntervals) { // GHOST: extra «Отключить на…» intervals (GGProfileModelHooks.muteIntervals)
         muteFor.append(entry(.muteForInterval(interval), .muteFor(seconds: interval)))
     }
     muteFor.append(entry(.muteForCustom, .openCustomMute))

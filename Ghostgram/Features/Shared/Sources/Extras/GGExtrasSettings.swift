@@ -9,7 +9,7 @@ import GGCore
 // keeps off (`forceSystemSharing`, `hideAccountInNotifications`, the «В историю» tile shown) stays off.
 public enum GGExtrasSettings {
     // MARK: Сообщения › Уведомления
-    /// 4 h, 8 h and 1 day in the profile's «Уведомления» sheet, besides 1 h and 2 days.
+    /// 4 h, 8 h and 1 day in the «Отключить на…» menus, besides the presets (GGExtrasPolicy.extraMuteIntervals).
     public static let extraMuteDurations = GGSetting<Bool>("extras.extraMuteDurations", default: true)
     /// A push never names the account it was delivered to, even with several accounts.
     public static let hideAccountInNotifications = GGSetting<Bool>("extras.hideAccountInNotifications", default: false, scope: .appGroup, flags: [.extensions])

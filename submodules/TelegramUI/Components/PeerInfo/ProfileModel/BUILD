@@ -7,11 +7,16 @@ swift_library(
     module_name = "ProfileModel",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # GHOST: Ghostgram hook points (the mute menu's intervals, GGProfileModelHooks)
+        "//Ghostgram/GGHooks:ProfileModelHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
+        # GHOST: the hook point container (GGHookPoint)
+        "//Ghostgram/GGCore:GGCore",
     ],
     visibility = [
         "//visibility:public",

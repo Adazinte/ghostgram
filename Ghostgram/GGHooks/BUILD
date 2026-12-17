@@ -13,6 +13,7 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 #   SiriIntents/           → IntentsExtensionLib         (launch in the Siri intents extension)
 #   TelegramUI/            → TelegramUI                  (launch, lifecycle, helpers needing internal types)
 #   PeerInfoScreen/        → PeerInfoScreen              (settings-tab rows → internal PeerInfo items)
+#   ProfileModel/          → ProfileModel                (the profile mute menu's intervals)
 #   ChatListUI/            → ChatListUI                  (helpers needing internal ChatListUI types)
 #   ChatMessageBubbleItemNode/ → ChatMessageBubbleItemNode (taps, quick translate button beside the bubble)
 #   ChatMessageTextBubbleContentNode/ → ChatMessageTextBubbleContentNode (the footnote under the text)
@@ -71,6 +72,12 @@ filegroup(
 filegroup(
     name = "PeerInfoScreenHookSources",
     srcs = glob(["PeerInfoScreen/**/*.swift"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "ProfileModelHookSources",
+    srcs = glob(["ProfileModel/**/*.swift"]),
     visibility = ["//visibility:public"],
 )
 

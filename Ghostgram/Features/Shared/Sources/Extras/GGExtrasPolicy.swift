@@ -7,13 +7,23 @@ import GGCore
 public enum GGExtrasPolicy {
     // MARK: Notifications
 
-    /// Extra «Отключить на…» intervals (seconds) for the profile's notification sheet: 4 h, 8 h, 1 day.
-    /// Empty when the setting is off.
+    /// Extra «Отключить на…» intervals (seconds): 4 h, 8 h, 1 day. Empty when the setting is off.
     public static var extraMuteIntervals: [Int32] {
         if !GGExtrasSettings.extraMuteDurations.value {
             return []
         }
         return [4 * 60 * 60, 8 * 60 * 60, 1 * 24 * 60 * 60]
+    }
+
+    /// The «Отключить на…» presets of the chat list's and the chat's mute menus with the extras merged
+    /// in: deduped, ascending. `presets` unchanged while the setting is off. (The profile's menu takes
+    /// them through its hook point instead, `GGProfileModelHooks.muteIntervals`.)
+    public static func mutePresetValues(_ presets: [Int32]) -> [Int32] {
+        let extras = extraMuteIntervals
+        guard !extras.isEmpty else {
+            return presets
+        }
+        return Array(Set(presets).union(extras)).sorted()
     }
 
     /// The notification service never adds «→ account» to a push.
